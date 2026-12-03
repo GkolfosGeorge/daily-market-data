@@ -19,9 +19,9 @@ jobs:
     timeout-minutes: 60   # generous — most days only a small subset of 768 tickers have new filings
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
