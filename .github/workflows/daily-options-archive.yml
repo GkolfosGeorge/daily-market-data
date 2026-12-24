@@ -2,14 +2,26 @@ name: Daily Options Archive
 
 on:
   schedule:
-    # 21:30 UTC = 4:30pm ET during EDT (summer), 5:30pm ET during EST (winter).
-    # Runs after the US market close either way; adjust if you need exact timing.
-    - cron: '30 21 * * 1-5'
+    # GitHub starts scheduled runs hours late (2h-18h observed), and after
+    # ~04:00 UTC Yahoo has no bid/ask. Three start times; options_session.py
+    # waits for the close (21:15 UTC) and skips a session already saved.
+    - cron: '17 17 * * 1-5'
+    - cron: '17 19 * * 1-5'
+    - cron: '17 21 * * 1-5'
   workflow_dispatch:
+
+concurrency:
+  group: options-archive
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   archive:
     runs-on: ubuntu-latest
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v5
 
@@ -17,12 +29,30 @@ jobs:
         with:
           python-version: '3.11'
 
-      - run: pip install -r requirements.txt
+      - id: plan
+        run: python options_session.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
-      - run: python daily_options_archive.py
+      - if: steps.plan.outputs.skip != 'true'
+        run: pip install -r requirements.txt
 
-      - uses: actions/upload-artifact@v6
+      - id: scan
+        if: steps.plan.outputs.skip != 'true'
+        run: python daily_options_archive.py
+        env:
+          SNAPSHOT_DATE: ${{ steps.plan.outputs.file_date }}
+
+      # A file without quotes is kept under another name, so a later run retries.
+      - if: steps.plan.outputs.skip != 'true'
+        uses: actions/upload-artifact@v6
         with:
-          name: options-${{ github.run_id }}
+          name: options-${{ steps.plan.outputs.session }}${{ steps.scan.outputs.quotes_ok != 'true' && '-noquotes' || '' }}
           path: options_archive/*.parquet
-          retention-days: 30
+          retention-days: 90
+          overwrite: true
+
+      - if: steps.scan.outputs.quotes_ok == 'false'
+        run: |
+          echo "::error::Most contracts have no bid/ask"
+          exit 1
