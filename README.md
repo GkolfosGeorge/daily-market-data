@@ -35,8 +35,11 @@ reconstructed retroactively once the day passes — this is why it runs on a
 tight daily schedule.
 
 **Storage:** `options_archive/` — **not** committed to the repo (gitignored).
-Each run uploads that day's snapshot as a GitHub Actions artifact
-(30-day retention). Download manually and merge into local storage
+Three start times, because GitHub starts scheduled runs hours late;
+`options_session.py` waits for the close and skips a session already saved.
+Each session is uploaded once, as artifact `options-<session date>`
+(90-day retention; the file name inside keeps session date + 1).
+`-noquotes` means most contracts had no bid/ask. Download manually and merge into local storage
 periodically.
 
 ## Short interest archive
